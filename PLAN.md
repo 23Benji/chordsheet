@@ -483,3 +483,11 @@ Agreed in chat. One at a time, one version bump + push at the end. Benji picked 
 - [x] Computer keyboard: digits anywhere (library, a song, setlists) → box with the number and the title; Enter opens, or it opens by itself 1.5 s after the last digit; ⌫ takes back a digit, Esc cancels. Not while typing in a field, not in the editor, not in presentation mode (Benji's pick), not over a dialog. Main version for numbers with versions
 - [x] Digits can't be assigned in "Tasti" any more (they're for this)
 - [x] Real app at 1280: 12 + Enter, 4 + pause, 999 (no song), Esc, typing in the search, presentation unchanged
+
+## 1.49 — Solos, Preferiti, numbers per folder (Benji, 2026-11-30)
+Agreed in chat. One at a time, one version bump + push at the end.
+- [ ] Solo in the song: today the Tab/Assolo block is cut wherever the column ends (even mid-strings) and spills onto the next page. Options page first (A tidy inline: 6-line pieces kept whole, rewrapped to the column, "Assolo (segue)" · B chip "♪ Assolo intro" → full solo on tap · C mix), then build his pick
+- [ ] Preferiti: one list, heart button in the song, at the top of the folder menu; songs keep their number and home folder; sorted like the library
+- [ ] Numbers per folder: each song has one home folder for its number (folder you're in when you create/import it); church songs 1–150 and Benji's own songs can both start at 1. Existing songs stay in the main songbook, nothing renumbered. Versions (12b) = same home + number. Editor number check, import, sync, backup merge and setlist links match on home + number
+- [ ] Number keys follow the folder: in a folder → that folder's song; in "Tutti i canti" with several → box lists them with the folder name, ↑↓ + Enter, no auto-open. Library list in "Tutti i canti": both rows, small folder label
+- [ ] Search stays in the open folder (already true for the list); when nothing matches, a "Cerca in tutti i canti" row
