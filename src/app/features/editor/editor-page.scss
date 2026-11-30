@@ -197,6 +197,14 @@
   margin-bottom: var(--space-4);
 }
 
+.numbering-field {
+  margin-bottom: var(--space-4);
+
+  &:empty {
+    display: none;
+  }
+}
+
 .field-label {
   color: var(--text-muted);
   font-size: 13px;

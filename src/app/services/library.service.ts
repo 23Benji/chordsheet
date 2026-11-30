@@ -4,7 +4,7 @@ import { buildSearchEntry } from '../core/search';
 import { songFromChordPro, withChordPro } from '../core/song-import';
 import { SongbookEntry, nextFreeSuffix } from '../core/songbook-file';
 import { compareByNumber, parseFileName } from '../core/song-meta';
-import { groupVersions } from '../core/versions';
+import { groupVersions, numberKey, sameHome } from '../core/versions';
 import { DB } from '../data/db';
 import { AnnotationService } from './annotation.service';
 import { FolderService } from './folder.service';
@@ -44,13 +44,17 @@ export class LibraryService {
   /** `computed` caches its result and only recomputes when `songs` changes. */
   readonly byId = computed(() => new Map(this._songs().map((s) => [s.id, s])));
   readonly searchEntries = computed(() => this._songs().map(buildSearchEntry));
-  /** number → all versions of that song (123, 123b, 123c …). */
-  readonly versionsByNumber = computed(() => groupVersions(this._songs()));
+  /** numberKey (home + number) → all versions of that song (123, 123b, 123c …). */
+  readonly versionGroups = computed(() => groupVersions(this._songs()));
 
   /** All versions of a song (just the song itself if it has no alternatives). */
   versionsOf(song: Song): Song[] {
-    return song.number === null ? [song] : (this.versionsByNumber().get(song.number) ?? [song]);
+    const key = numberKey(song);
+    return key === null ? [song] : (this.versionGroups().get(key) ?? [song]);
   }
+
+  /** Folders that number songs of their own (some song has them as home). */
+  readonly homes = computed(() => new Set(this._songs().flatMap((s) => (s.home ? [s.home] : []))));
 
   async load(): Promise<void> {
     const songs = await this.db.songs.toArray();
@@ -71,11 +75,11 @@ export class LibraryService {
     }
   }
 
-  /** How many of these songs have a number + suffix that's already in the library. */
-  countConflicts(entries: readonly SongbookEntry[]): number {
+  /** How many of these songs have a number + suffix that's already in the numbering `home` ('' = main). */
+  countConflicts(entries: readonly SongbookEntry[], home = ''): number {
     return entries.filter((e) => {
       const song = songFromChordPro(e.chordpro, e.file, 'imported');
-      return song.number !== null && !!this.findByNumber(song.number, song.suffix);
+      return song.number !== null && !!this.findByNumber(song.number, song.suffix, undefined, home);
     }).length;
   }
 
@@ -89,20 +93,20 @@ export class LibraryService {
   async importEntries(
     entries: readonly SongbookEntry[],
     policy: 'replace' | 'keepBoth' | 'skip',
+    home = '',
   ): Promise<{ added: number; replaced: number; skipped: number; songIds: string[] }> {
     const result = { added: 0, replaced: 0, skipped: 0 };
     const added: Song[] = [];
     const replaced: Song[] = [];
     const songIds: string[] = [];
-    const taken = (number: number) =>
-      new Set([...this._songs(), ...added].filter((s) => s.number === number).map((s) => s.suffix));
+    // Numbers are compared within the numbering the songs go into (`home`).
+    const here = () => [...this._songs(), ...added].filter((s) => sameHome(s.home, home));
+    const taken = (number: number) => new Set(here().filter((s) => s.number === number).map((s) => s.suffix));
 
     for (const entry of entries) {
-      const song = songFromChordPro(entry.chordpro, entry.file, 'imported');
+      const song: Song = { ...songFromChordPro(entry.chordpro, entry.file, 'imported'), ...(home ? { home } : {}) };
       const existing =
-        song.number !== null
-          ? ([...this._songs(), ...added].find((s) => s.number === song.number && s.suffix === song.suffix) ?? null)
-          : null;
+        song.number !== null ? (here().find((s) => s.number === song.number && s.suffix === song.suffix) ?? null) : null;
       if (!existing) {
         added.push(song);
         songIds.push(song.id);
@@ -133,9 +137,11 @@ export class LibraryService {
     return { ...result, songIds: [...new Set(songIds)] };
   }
 
-  /** Another song (not `exceptId`) that already uses this number + suffix. */
-  findByNumber(number: number, suffix: string, exceptId?: string): Song | undefined {
-    return this._songs().find((s) => s.number === number && s.suffix === suffix && s.id !== exceptId);
+  /** Another song (not `exceptId`) that already uses this number + suffix in the numbering `home` ('' = main). */
+  findByNumber(number: number, suffix: string, exceptId?: string, home = ''): Song | undefined {
+    return this._songs().find(
+      (s) => s.number === number && s.suffix === suffix && s.id !== exceptId && sameHome(s.home, home),
+    );
   }
 
   /** Inserts or updates a song (editor save). */
@@ -229,7 +235,7 @@ export class LibraryService {
 
   /** The original text of a bundled song (same number + suffix), for "Ripristina originale". */
   async bundledSource(song: Song): Promise<string | null> {
-    if (song.number === null) return null;
+    if (song.number === null || song.home) return null; // the bundled songbook is the main numbering
     const base = document.baseURI;
     const files: string[] = await fetchJson(new URL('songs-index.json', base));
     const file = files.find((f) => {
@@ -246,7 +252,8 @@ export class LibraryService {
   async importBundled(onProgress?: (done: number, total: number) => void): Promise<number> {
     const base = document.baseURI;
     const files: string[] = await fetchJson(new URL('songs-index.json', base));
-    const existing = new Set(this._songs().map((s) => `${s.number}${s.suffix}`));
+    // The bundled songbook is the main numbering: songs of folders with their own numbers don't count.
+    const existing = new Set(this._songs().filter((s) => !s.home).map((s) => `${s.number}${s.suffix}`));
     const songs: Song[] = [];
     let done = 0;
 

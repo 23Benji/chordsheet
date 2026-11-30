@@ -52,7 +52,7 @@ function setup(song: Song, library: Song[] = [song], wide = false) {
         provide: LibraryService,
         useValue: {
           byId: signal(new Map(library.map((s) => [s.id, s]))),
-          versionsOf: (s: Song) => (s.number === null ? [s] : (groups.get(s.number) ?? [s])),
+          versionsOf: (s: Song) => (s.number === null ? [s] : (groups.get(`#${s.number}`) ?? [s])),
         },
       },
     ],

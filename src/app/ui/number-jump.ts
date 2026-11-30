@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { NUMBER_JUMP_DELAY_MS, addDigit, songForNumber, startsNumberJump } from '../core/number-jump';
+import { NUMBER_JUMP_DELAY_MS, addDigit, songsForNumber, startsNumberJump } from '../core/number-jump';
+import { Song } from '../core/models';
 import { IT } from '../i18n/it';
+import { FolderService } from '../services/folder.service';
 import { LibraryService } from '../services/library.service';
 
 /**
@@ -11,6 +13,8 @@ import { LibraryService } from '../services/library.service';
  * a short pause. Esc cancels, ⌫ takes back a digit. Not in the editor or in
  * presentation mode (see startsNumberJump). Phones without a keyboard never
  * send these keys, so nothing changes there.
+ * Each folder can have its own numbers (1.49): when a number means several
+ * songs, the box lists them with their folder; ↑ ↓ choose, Enter opens.
  */
 @Component({
   selector: 'app-number-jump',
@@ -20,12 +24,25 @@ import { LibraryService } from '../services/library.service';
       <div class="box" role="status" aria-live="polite">
         <span class="label">{{ t.label }}</span>
         <span class="number">{{ digits() }}</span>
-        @if (song(); as match) {
-          <span class="title">{{ match.title }}</span>
+        @let found = songs();
+        @if (found.length > 1) {
+          <ul class="choices">
+            @for (match of found; track match.id) {
+              <li [class.on]="$index === chosen()">
+                <span class="choice-title">{{ match.title }}</span>
+                <span class="where">{{ homeName(match) }}</span>
+              </li>
+            }
+          </ul>
+        } @else if (found.length) {
+          <span class="title">{{ found[0].title }}</span>
+          @if (found[0].home) {
+            <span class="where">{{ homeName(found[0]) }}</span>
+          }
         } @else {
           <span class="title none">{{ t.none }}</span>
         }
-        <span class="hint">{{ song() ? t.hint : t.cancelHint }}</span>
+        <span class="hint">{{ found.length > 1 ? t.chooseHint : found.length ? t.hint : t.cancelHint }}</span>
       </div>
     }
   `,
@@ -87,6 +104,41 @@ import { LibraryService } from '../services/library.service';
         font-weight: 400;
       }
     }
+    .where {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      width: 100%;
+      margin: var(--space-1) 0 0;
+      padding: 0;
+      list-style: none;
+      text-align: left;
+
+      li {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-4);
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-s);
+
+        &.on {
+          background: var(--highlight-amber);
+          box-shadow: inset 0 0 0 1.5px var(--accent);
+        }
+      }
+    }
+    .choice-title {
+      overflow: hidden;
+      font-size: 17px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .hint {
       margin-top: var(--space-2);
       color: var(--text-muted);
@@ -105,8 +157,18 @@ export class NumberJump {
   private readonly library = inject(LibraryService);
   private readonly router = inject(Router);
 
+  private readonly folders = inject(FolderService);
+
   protected readonly digits = signal('');
-  protected readonly song = computed(() => songForNumber(this.library.versionsByNumber(), this.digits()));
+  /** The songs the number can mean, in the folder open in the library (see songsForNumber). */
+  protected readonly songs = computed(() => songsForNumber(this.library.songs(), this.digits(), this.folders.currentFolder()));
+  /** Which of several songs ↑ ↓ picked. */
+  protected readonly chosen = signal(0);
+
+  /** "Generale" or the folder whose numbers the song uses. */
+  protected homeName(song: Song): string {
+    return song.home ? (this.folders.byId().get(song.home)?.name ?? '') : this.t.main;
+  }
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -136,6 +198,10 @@ export class NumberJump {
     } else if (event.key === 'Backspace') {
       event.preventDefault();
       this.set(digits.slice(0, -1));
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && this.songs().length > 1) {
+      event.preventDefault();
+      const count = this.songs().length;
+      this.chosen.update((i) => (i + (event.key === 'ArrowDown' ? 1 : count - 1)) % count);
     } else if (event.key === 'Enter') {
       event.preventDefault();
       this.openNow();
@@ -150,13 +216,15 @@ export class NumberJump {
 
   private set(digits: string): void {
     this.digits.set(digits);
+    this.chosen.set(0);
     clearTimeout(this.timer);
-    if (digits) this.timer = setTimeout(() => this.openNow(), NUMBER_JUMP_DELAY_MS);
+    // Several songs with that number: wait for ↑ ↓ and Enter instead of guessing.
+    if (digits && this.songs().length <= 1) this.timer = setTimeout(() => this.openNow(), NUMBER_JUMP_DELAY_MS);
   }
 
-  /** Opens the song shown in the box; with no song for that number the box just goes away. */
+  /** Opens the song shown (or picked) in the box; with no song for that number the box just goes away. */
   private openNow(): void {
-    const song = this.song();
+    const song = this.songs()[this.chosen()] ?? null;
     this.close();
     if (song && this.router.url.split(/[?#]/)[0] !== `/canto/${song.id}`) void this.router.navigate(['/canto', song.id]);
   }

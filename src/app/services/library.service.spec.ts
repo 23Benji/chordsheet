@@ -51,6 +51,26 @@ describe('LibraryService.importEntries', () => {
   });
 });
 
+describe('LibraryService: numbers per folder', () => {
+  it('a folder counts on its own: its 1 is not the main 1, and conflicts are checked inside it', async () => {
+    const { library } = setup();
+    await library.load();
+    await library.importEntries([entry('1', 'Io lodo Te')], 'skip');
+    expect(library.countConflicts([entry('1', 'Il mio canto')], 'miei')).toBe(0);
+    const mine = await library.importEntries([entry('1', 'Il mio canto')], 'skip', 'miei');
+    expect(mine).toMatchObject({ added: 1, skipped: 0 });
+    const [main, own] = library.songs();
+    expect([main.title, main.home, own.title, own.home]).toEqual(['Io lodo Te', undefined, 'Il mio canto', 'miei']);
+    // Two songs, not two versions of one.
+    expect(library.versionsOf(main).map((s) => s.id)).toEqual([main.id]);
+    expect(library.versionsOf(own).map((s) => s.id)).toEqual([own.id]);
+    expect(library.findByNumber(1, '', undefined, 'miei')?.id).toBe(own.id);
+    expect(library.findByNumber(1, '')?.id).toBe(main.id);
+    expect(library.countConflicts([entry('1', 'Altro')], 'miei')).toBe(1);
+    expect(library.homes()).toEqual(new Set(['miei']));
+  });
+});
+
 describe('LibraryService.deleteSongs', () => {
   /** A tiny in-memory database with just what deleting / restoring uses. */
   function memoryDb() {

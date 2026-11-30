@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Setlist } from '../../core/models';
 import { formatSetlistDate, importSetlist } from '../../core/setlists';
 import { IT } from '../../i18n/it';
+import { FolderService } from '../../services/folder.service';
 import { LibraryService } from '../../services/library.service';
 import { ScreenService } from '../../services/screen.service';
 import { SetlistService } from '../../services/setlist.service';
@@ -27,6 +28,7 @@ import { SHARED_SETLIST_PATH, linkFragment } from '../../core/setlist-link';
 export class SetlistsPage {
   protected readonly service = inject(SetlistService);
   private readonly library = inject(LibraryService);
+  private readonly folderService = inject(FolderService);
   private readonly screen = inject(ScreenService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -139,7 +141,7 @@ export class SetlistsPage {
     if (!file) return;
     this.importError.set(null);
     try {
-      const { setlist, missing } = importSetlist(await file.text(), this.library.songs());
+      const { setlist, missing } = importSetlist(await file.text(), this.library.songs(), Date.now(), this.folderService.folders());
       await this.service.add(setlist);
       this.toast.show(
         missing.length ? this.t.importMissing(missing.length, missing.join(', ')) : this.t.importDone(setlist.name),

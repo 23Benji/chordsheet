@@ -18,7 +18,7 @@ import { SelectionBar } from './selection-bar';
 import { Song } from '../../core/models';
 import { searchSongs } from '../../core/search';
 import { compareByNumber, compareByTitle, numberLabel } from '../../core/song-meta';
-import { collapseVersions, mainVersion } from '../../core/versions';
+import { collapseVersions, mainVersion, numberKey } from '../../core/versions';
 import { IT } from '../../i18n/it';
 import { TrashService } from '../../services/trash.service';
 import { AnnotationService } from '../../services/annotation.service';
@@ -154,9 +154,23 @@ export class LibrarySidebar {
     // Enter opens 123c); without one, the main version does.
     const rows = collapseVersions(ranked);
     if (this.query().trim()) return rows;
-    const groups = this.library.versionsByNumber();
-    return rows.map((s) => (s.number === null ? s : mainVersion(groups.get(s.number)!)));
+    const groups = this.library.versionGroups();
+    return rows.map((s) => (s.number === null ? s : mainVersion(groups.get(numberKey(s)!)!)));
   });
+
+  /**
+   * A song numbered in a folder of its own shows that folder's name, so two
+   * "12" side by side can be told apart — except inside that same folder.
+   */
+  protected homeLabel(song: Song): string {
+    if (!song.home || song.home === this.folder()?.id) return '';
+    return this.folderService.byId().get(song.home)?.name ?? '';
+  }
+
+  /** Nothing found in this folder: search the whole library instead, same words. */
+  protected searchEverywhere(): void {
+    this.showScope(null, 'all');
+  }
 
   // ── iPhone: "which songs" pull-down and sort button ───────────────────────
 

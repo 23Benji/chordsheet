@@ -4,6 +4,12 @@ export interface Song {
   id: string; // uuid
   number: number | null; // from {meta: numero}
   suffix: string; // 'b', 'c' … for alternative versions, '' otherwise
+  /**
+   * The folder whose numbering `number` belongs to: each folder can count
+   * from 1 on its own ("12" in Giovani is not "12" of the main songbook).
+   * Not set = the main songbook (every song before 1.49). See core/versions.
+   */
+  home?: string;
   title: string;
   chordpro: string; // the full source text — edits change this
   key?: string; // from {key} or detected (first chord) — display only

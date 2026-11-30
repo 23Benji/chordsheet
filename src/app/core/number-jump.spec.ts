@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addDigit, songForNumber, startsNumberJump } from './number-jump';
-import { groupVersions } from './versions';
+import { addDigit, songsForNumber, startsNumberJump } from './number-jump';
 
-const song = (id: string, number: number | null, suffix = '') => ({ id, number, suffix });
-const groups = groupVersions([song('a', 12), song('b', 123, 'b'), song('c', 123), song('d', 7, 'b'), song('e', null)]);
+const song = (id: string, number: number | null, suffix = '', home?: string) => ({ id, number, suffix, ...(home ? { home } : {}) });
+const songs = [song('a', 12), song('b', 123, 'b'), song('c', 123), song('d', 7, 'b'), song('e', null)];
+const ids = (list: { id: string }[]) => list.map((s) => s.id);
+const folder = (id: string, songIds: string[]) => ({ id, name: id, songIds, createdAt: 0, updatedAt: 0 });
 
 describe('addDigit', () => {
   it('adds digits up to four', () => {
@@ -20,19 +21,40 @@ describe('addDigit', () => {
   });
 });
 
-describe('songForNumber', () => {
+describe('songsForNumber', () => {
   it('finds the main version', () => {
-    expect(songForNumber(groups, '123')?.id).toBe('c');
-    expect(songForNumber(groups, '12')?.id).toBe('a');
+    expect(ids(songsForNumber(songs, '123'))).toEqual(['c']);
+    expect(ids(songsForNumber(songs, '12'))).toEqual(['a']);
   });
 
   it('takes the first version when there is no plain one', () => {
-    expect(songForNumber(groups, '7')?.id).toBe('d');
+    expect(ids(songsForNumber(songs, '7'))).toEqual(['d']);
   });
 
-  it('is null for unknown numbers or nothing typed', () => {
-    expect(songForNumber(groups, '999')).toBeNull();
-    expect(songForNumber(groups, '')).toBeNull();
+  it('is empty for unknown numbers or nothing typed', () => {
+    expect(songsForNumber(songs, '999')).toEqual([]);
+    expect(songsForNumber(songs, '')).toEqual([]);
+  });
+
+  describe('numbers per folder', () => {
+    // Main songbook 12; Giovani numbers its own 12 (and 12b); Natale holds the main 12.
+    const library = [song('m12', 12), song('g12', 12, '', 'giovani'), song('g12b', 12, 'b', 'giovani'), song('m5', 5), song('x', 3, '', 'miei')];
+    const giovani = folder('giovani', ['g12', 'g12b']);
+    const natale = folder('natale', ['m12']);
+
+    it('"Tutti i canti": every 12, the main songbook first', () => {
+      expect(ids(songsForNumber(library, '12'))).toEqual(['m12', 'g12']);
+    });
+
+    it('in a folder with its own numbers: always its own song', () => {
+      expect(ids(songsForNumber(library, '12', giovani))).toEqual(['g12']);
+    });
+
+    it('in a folder without its own 12: the 12 filed there, else any 12', () => {
+      expect(ids(songsForNumber(library, '12', natale))).toEqual(['m12']);
+      expect(ids(songsForNumber(library, '5', giovani))).toEqual(['m5']);
+      expect(ids(songsForNumber(library, '3', natale))).toEqual(['x']);
+    });
   });
 });
 

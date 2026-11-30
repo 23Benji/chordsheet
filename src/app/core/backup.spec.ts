@@ -64,4 +64,21 @@ describe('backup', () => {
     // Folder contents point to this device's songs too.
     expect(merged.folders.map((f) => [f.id, f.songIds])).toEqual([['f1', [laptopSong.id, ipadOnly.id]]]);
   });
+
+  it('numbers per folder: matched within the same folder (by name), other numberings stay apart', () => {
+    const main1 = { ...songFromChordPro('{title: Io lodo Te}\n{meta: numero 1}\n[C]x', '', 'bundled'), updatedAt: 10 };
+    const mine1 = { ...songFromChordPro('{title: Il mio canto}\n{meta: numero 1}\n[G]x', '', 'created'), home: 'f-laptop', updatedAt: 10 };
+    // The other device has the same folder under another id, and a newer text of "Il mio canto".
+    const otherMine1 = { ...songFromChordPro('{title: Il mio canto}\n{meta: numero 1}\n[A]x', '', 'created'), home: 'f-ipad', updatedAt: 20 };
+    const merged = mergeBackup(
+      { songs: [main1, mine1], songPrefs: [], annotations: [], setlists: [], folders: [{ ...newFolder('Miei canti', [mine1.id]), id: 'f-laptop' }], settings: null },
+      { songs: [otherMine1], songPrefs: [], annotations: [], setlists: [], folders: [{ ...newFolder('Miei canti', [otherMine1.id]), id: 'f-ipad' }], settings: null },
+    );
+    const ones = merged.songs.filter((s) => s.number === 1);
+    expect(ones.length).toBe(2);
+    const mine = ones.find((s) => s.id === mine1.id)!;
+    expect(mine.chordpro).toContain('[A]'); // newer text
+    expect(mine.home).toBe('f-laptop'); // keeps the local folder
+    expect(ones.find((s) => s.id === main1.id)!.chordpro).toContain('[C]');
+  });
 });

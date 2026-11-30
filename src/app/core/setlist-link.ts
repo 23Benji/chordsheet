@@ -15,14 +15,18 @@ import { SETLIST_FORMAT, SharedSetlist } from './setlists';
 /** The route that opens a shared setlist. */
 export const SHARED_SETLIST_PATH = 'scaletta-condivisa';
 
-/** Compact form: short keys, one array per song: [number, title?, transpose (null = not set)?, note?]. */
+/**
+ * Compact form: short keys, one array per song:
+ * [number, title?, transpose (null = not set)?, note?, folder?]
+ * (folder: the folder whose numbers the song uses, 1.49; older links have none).
+ */
 interface Compact {
   n: string;
   d?: string;
   i: Row[];
 }
 
-type Row = [string, string?, (number | null)?, string?];
+type Row = [string, string?, (number | null)?, string?, string?];
 
 function toCompact(setlist: SharedSetlist): Compact {
   return {
@@ -30,10 +34,12 @@ function toCompact(setlist: SharedSetlist): Compact {
     ...(setlist.date ? { d: setlist.date } : {}),
     i: setlist.items.map((item) => {
       const row: Row = [item.number, item.number ? '' : item.title];
-      if (item.transpose !== undefined || item.note) row.push(item.transpose ?? null);
-      if (item.note) row.push(item.note);
+      if (item.transpose !== undefined || item.note || item.folder) row.push(item.transpose ?? null);
+      if (item.note || item.folder) row.push(item.note ?? '');
+      if (item.folder) row.push(item.folder);
       // Drop the empty title at the end ("12", not "12","").
       while (row.length > 1 && (row[row.length - 1] === '' || row[row.length - 1] === undefined || row[row.length - 1] === null)) row.pop();
+      // (a folder keeps the empty title / note / transpose before it in place)
       return row;
     }),
   };
@@ -46,11 +52,12 @@ function fromCompact(data: Compact): SharedSetlist {
     version: 1,
     name: data.n,
     ...(typeof data.d === 'string' ? { date: data.d } : {}),
-    items: data.i.map(([number, title, transpose, note]) => ({
+    items: data.i.map(([number, title, transpose, note, folder]) => ({
       number: String(number ?? ''),
       title: String(title ?? ''),
       ...(Number.isInteger(transpose) ? { transpose: transpose as number } : {}),
       ...(note ? { note: String(note) } : {}),
+      ...(folder ? { folder: String(folder) } : {}),
     })),
   };
 }

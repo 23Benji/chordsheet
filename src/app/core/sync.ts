@@ -59,8 +59,15 @@ function mergeTable<T extends object>(key: (x: T) => string, base: T[], local: T
   return out;
 }
 
-const songKey = (s: { number: number | null; suffix: string; title: string }) =>
-  s.number !== null ? `#${s.number}${s.suffix}` : `t:${normalize(s.title)}`;
+/**
+ * How a song is recognised on another device: number + letter within its
+ * numbering (the home folder, by name: folder ids can differ between devices
+ * that never synced), or the title when it has no number.
+ */
+const songKey = (s: { number: number | null; suffix: string; title: string; home?: string }, homeNames: ReadonlyMap<string, string>) =>
+  s.number !== null ? `${s.home ? normalize(homeNames.get(s.home) ?? s.home) : ''}#${s.number}${s.suffix}` : `t:${normalize(s.title)}`;
+
+const folderNames = (data: SyncData) => new Map(data.folders.map((f) => [f.id, f.name]));
 
 /**
  * Each device imported the songbook with its own random ids. Before merging,
@@ -73,15 +80,21 @@ export function adoptRemoteIds(local: SyncData, remote: SyncData, base: SyncData
   const localIds = new Set(local.songs.map((s) => s.id));
   const baseIds = new Set(base.songs.map((s) => s.id));
   const remoteByKey = new Map<string, string>();
-  for (const s of remote.songs) if (!localIds.has(s.id) && !remoteByKey.has(songKey(s))) remoteByKey.set(songKey(s), s.id);
+  const remoteNames = folderNames(remote);
+  const localNames = folderNames(local);
+  for (const s of remote.songs) {
+    const key = songKey(s, remoteNames);
+    if (!localIds.has(s.id) && !remoteByKey.has(key)) remoteByKey.set(key, s.id);
+  }
 
   const renamed = new Map<string, string>();
   for (const s of local.songs) {
     if (remoteIds.has(s.id) || baseIds.has(s.id)) continue;
-    const target = remoteByKey.get(songKey(s));
+    const key = songKey(s, localNames);
+    const target = remoteByKey.get(key);
     if (target) {
       renamed.set(s.id, target);
-      remoteByKey.delete(songKey(s)); // one local song per cloud song
+      remoteByKey.delete(key); // one local song per cloud song
     }
   }
   if (!renamed.size) return { data: local, renamed };

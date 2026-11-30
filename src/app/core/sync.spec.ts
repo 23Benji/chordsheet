@@ -135,4 +135,17 @@ describe('sync between three devices', () => {
       expect(sameSyncData(device.data, cloud.data)).toBe(true);
     }
   });
+
+  it('numbers per folder: a folder\'s 1 is matched only with the same folder\'s 1 on the other device', () => {
+    const remote = data({
+      songs: [song('r1', 1), { ...song('rm1', 1, 'Il mio canto'), home: 'fr' }],
+      folders: [{ id: 'fr', name: 'Miei canti', songIds: ['rm1'], createdAt: 1, updatedAt: 1 }],
+    });
+    const local = data({
+      songs: [song('l1', 1), { ...song('lm1', 1, 'Il mio canto'), home: 'fl' }],
+      folders: [{ id: 'fl', name: 'Miei canti', songIds: ['lm1'], createdAt: 1, updatedAt: 1 }],
+    });
+    const { renamed } = syncMerge(null, local, remote);
+    expect(renamed).toEqual(new Map([['l1', 'r1'], ['lm1', 'rm1']]));
+  });
 });

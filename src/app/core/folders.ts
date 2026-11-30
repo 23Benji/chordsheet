@@ -3,7 +3,7 @@
 // as "in the folder" when any of its versions was filed there.
 import { Folder } from './models';
 import { normalize } from './search';
-import { Versioned } from './versions';
+import { Versioned, numberKey } from './versions';
 
 /**
  * "Preferiti": one built-in list of favourite songs from any folder. It is
@@ -42,9 +42,10 @@ export function withoutSongs(folder: Folder, ids: readonly string[], now = Date.
   return songIds.length === folder.songIds.length ? folder : { ...folder, songIds, updatedAt: now };
 }
 
-/** One key per library entry: the number for numbered songs (all versions share it), else the id. */
+/** One key per library entry: home + number for numbered songs (all versions share it), else the id. */
 export function entryKey(song: Versioned): string {
-  return song.number !== null ? `n${song.number}` : `id:${song.id}`;
+  const key = numberKey(song);
+  return key !== null ? `n${key}` : `id:${song.id}`;
 }
 
 /**

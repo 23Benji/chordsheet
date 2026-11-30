@@ -19,17 +19,20 @@ export class ImportService {
     return classifyFiles(list);
   }
 
-  conflicts(files: ImportedFiles): number {
-    return this.library.countConflicts(files.songs);
+  /** Songs whose number + letter is already used in the numbering `home` ('' = Generale). */
+  conflicts(files: ImportedFiles, home = ''): number {
+    return this.library.countConflicts(files.songs, home);
   }
 
   /**
    * Imports everything and files the songs (new, updated or already there)
    * in `folderIds`; returns the message to show.
    */
-  async apply(files: ImportedFiles, policy: ConflictPolicy, folderIds: readonly string[] = []): Promise<string> {
+  async apply(files: ImportedFiles, policy: ConflictPolicy, folderIds: readonly string[] = [], home = ''): Promise<string> {
     for (const backup of files.backups) await this.backup.restore(backup, 'merge');
-    const result = await this.library.importEntries(files.songs, policy);
+    const result = await this.library.importEntries(files.songs, policy, home);
+    // Songs numbered in a folder are also in that folder.
+    folderIds = home && !folderIds.includes(home) ? [...folderIds, home] : folderIds;
     await this.folders.addSongs(folderIds, result.songIds);
     const folderNames = folderIds.map((id) => this.folders.byId().get(id)?.name).filter((n): n is string => !!n);
     const t = IT.importFiles;

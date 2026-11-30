@@ -5,6 +5,7 @@ import { decodeSetlistLink } from '../../core/setlist-link';
 import { formatSetlistDate, importSharedSetlist, SharedSetlist } from '../../core/setlists';
 import { numberLabel } from '../../core/song-meta';
 import { IT } from '../../i18n/it';
+import { FolderService } from '../../services/folder.service';
 import { LibraryService } from '../../services/library.service';
 import { SetlistService } from '../../services/setlist.service';
 import { ToastService } from '../../services/toast.service';
@@ -208,6 +209,7 @@ import { Icon } from '../../ui/icon';
 })
 export class SharedSetlistPage {
   private readonly library = inject(LibraryService);
+  private readonly folderService = inject(FolderService);
   private readonly setlists = inject(SetlistService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -224,7 +226,7 @@ export class SharedSetlistPage {
     if (!shared) return [];
     const songs = this.library.songs();
     return shared.items.map((item) => {
-      const one = importSharedSetlist({ ...shared, items: [item] }, songs);
+      const one = importSharedSetlist({ ...shared, items: [item] }, songs, Date.now(), this.folderService.folders());
       const song = one.setlist.items[0] ? this.library.byId().get(one.setlist.items[0].songId) : undefined;
       const t = item.transpose;
       return {
@@ -265,7 +267,7 @@ export class SharedSetlistPage {
   }
 
   protected async add(shared: SharedSetlist): Promise<void> {
-    const { setlist } = importSharedSetlist(shared, this.library.songs());
+    const { setlist } = importSharedSetlist(shared, this.library.songs(), Date.now(), this.folderService.folders());
     await this.setlists.add(setlist);
     this.toast.show(IT.setlists.importDone(setlist.name));
     // Replace the link page in the history: Back from the new setlist goes to Scalette.

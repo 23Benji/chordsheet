@@ -60,21 +60,30 @@ export function parseBackup(json: string): BackupData {
  */
 export function mergeBackup(local: BackupData, incoming: BackupData): BackupData {
   const songs = new Map(local.songs.map((s) => [s.id, s]));
-  const byNumber = new Map(local.songs.filter((s) => s.number !== null).map((s) => [`${s.number}${s.suffix}`, s]));
+  // Numbers are matched within their numbering: the home folder, by name
+  // (a backup from another device has other folder ids).
+  const homeKey = (song: Song, folders: readonly Folder[]) =>
+    song.home ? normalize(folders.find((f) => f.id === song.home)?.name ?? song.home) : '';
+  const byNumber = new Map(
+    local.songs.filter((s) => s.number !== null).map((s) => [`${homeKey(s, local.folders)}#${s.number}${s.suffix}`, s]),
+  );
   const byTitle = new Map(local.songs.filter((s) => s.number === null).map((s) => [normalize(s.title), s]));
   const idMap = new Map<string, string>();
 
   for (const song of incoming.songs) {
     const match =
       songs.get(song.id) ??
-      (song.number !== null ? byNumber.get(`${song.number}${song.suffix}`) : byTitle.get(normalize(song.title)));
+      (song.number !== null
+        ? byNumber.get(`${homeKey(song, incoming.folders)}#${song.number}${song.suffix}`)
+        : byTitle.get(normalize(song.title)));
     if (!match) {
       songs.set(song.id, song);
       idMap.set(song.id, song.id);
       continue;
     }
     idMap.set(song.id, match.id);
-    if (song.updatedAt > match.updatedAt) songs.set(match.id, { ...song, id: match.id, createdAt: match.createdAt });
+    // The local song keeps its own home folder (same name, maybe another id).
+    if (song.updatedAt > match.updatedAt) songs.set(match.id, { ...withoutHome(song), ...(match.home ? { home: match.home } : {}), id: match.id, createdAt: match.createdAt });
   }
   const songId = (id: string) => idMap.get(id) ?? id;
 
@@ -106,4 +115,9 @@ export function mergeBackup(local: BackupData, incoming: BackupData): BackupData
     folders: [...folders.values()],
     settings: local.settings ?? incoming.settings,
   };
+}
+
+function withoutHome(song: Song): Song {
+  const { home: _home, ...rest } = song;
+  return rest;
 }

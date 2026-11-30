@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 import { currentPlatform, songImportAccept } from '../core/platform';
 import { ImportedFiles } from '../core/songbook-file';
 import { IT } from '../i18n/it';
@@ -8,6 +8,8 @@ import { ConflictPolicy, ImportService } from '../services/import.service';
 import { ToastService } from '../services/toast.service';
 import { ConfirmDialog } from './confirm-dialog';
 import { FolderPicker } from './folder-picker';
+import { NumberingSelect } from './numbering-select';
+import { FAVORITES_ID } from '../core/folders';
 import { Icon } from './icon';
 
 /**
@@ -18,7 +20,7 @@ import { Icon } from './icon';
  */
 @Component({
   selector: 'app-import-flow',
-  imports: [ConfirmDialog, FolderPicker, Icon],
+  imports: [ConfirmDialog, FolderPicker, Icon, NumberingSelect],
   templateUrl: './import-flow.html',
   styleUrl: './import-flow.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,7 +44,15 @@ export class ImportFlow {
   protected readonly accept = songImportAccept(currentPlatform(), IT.importFiles.accept);
 
   /** Files chosen, waiting for the folder choice (and what to do with songs that already exist). */
-  protected readonly pendingImport = signal<{ files: ImportedFiles; conflicts: number } | null>(null);
+  protected readonly pendingImport = signal<{ files: ImportedFiles } | null>(null);
+  /** "Numerazione" of the imported songs ('' = Generale); starts with the folder open in the library. */
+  protected readonly importHome = signal('');
+  /** Songs whose number is already used in that numbering (asks what to do with them). */
+  protected readonly conflicts = computed(() => {
+    const pending = this.pendingImport();
+    return pending ? this.importer.conflicts(pending.files, this.importHome()) : 0;
+  });
+  protected readonly nt = IT.numbering;
   /** Folders for the songs being imported; starts with the folder open in the library. */
   protected readonly importFolders = signal<string[]>([]);
   /** Backup file chosen, waiting for "Unisci" or "Sostituisci". */
@@ -73,7 +83,8 @@ export class ImportFlow {
     }
     const current = this.folders.current();
     this.importFolders.set(current ? [current] : []);
-    this.pendingImport.set({ files, conflicts: this.importer.conflicts(files) });
+    this.importHome.set(current && current !== FAVORITES_ID ? current : '');
+    this.pendingImport.set({ files });
     this.importDialog().nativeElement.showModal();
   }
 
@@ -81,13 +92,13 @@ export class ImportFlow {
     const pending = this.pendingImport();
     this.importDialog().nativeElement.close();
     this.pendingImport.set(null);
-    if (pending && policy) await this.runImport(pending.files, policy, this.importFolders());
+    if (pending && policy) await this.runImport(pending.files, policy, this.importFolders(), this.importHome());
   }
 
-  private async runImport(files: ImportedFiles, policy: ConflictPolicy, folderIds: string[] = []): Promise<void> {
+  private async runImport(files: ImportedFiles, policy: ConflictPolicy, folderIds: string[] = [], home = ''): Promise<void> {
     this.busy.set(true);
     try {
-      this.toast.show(await this.importer.apply(files, policy, folderIds), 6000);
+      this.toast.show(await this.importer.apply(files, policy, folderIds, home), 6000);
     } finally {
       this.busy.set(false);
       this.finished.emit();

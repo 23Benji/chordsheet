@@ -87,9 +87,11 @@
           <input #capo type="text" inputmode="numeric" [value]="meta.capo" (input)="setMeta('capo', capo.value)" />
         </label>
       </div>
+      <ng-container *ngTemplateOutlet="numberingField" />
       <ng-container *ngTemplateOutlet="foldersField" />
       <app-visual-editor [song]="doc()" (changed)="onVisualChange($event)" />
     } @else {
+      <ng-container *ngTemplateOutlet="numberingField" />
       <ng-container *ngTemplateOutlet="foldersField" />
       <app-source-editor [text]="source()" (changed)="onSourceChange($event)" />
     }
@@ -125,6 +127,11 @@
   <button type="button" class="btn icon-btn" [disabled]="!canRedo()" (click)="redo()" [attr.aria-label]="t.redo" [title]="t.redo">
     <app-icon name="redo" />
   </button>
+</ng-template>
+
+<!-- Which numbering the number belongs to (only once there are folders). -->
+<ng-template #numberingField>
+  <app-numbering-select class="numbering-field" [home]="home()" (homeChange)="home.set($event)" [hint]="nt.hint" />
 </ng-template>
 
 <!-- New song: which folders it goes in (after the title fields, before the lyrics). -->

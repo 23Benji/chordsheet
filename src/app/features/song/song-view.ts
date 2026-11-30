@@ -118,6 +118,12 @@ export class SongView {
   /** All versions of this song (123, 123b …); the switcher shows when > 1. */
   private readonly folderService = inject(FolderService);
   protected readonly ft = IT.favorites;
+  /** The folder whose own numbers this song uses ('' = the main songbook). */
+  protected readonly homeName = computed(() => {
+    const home = this.song()?.home;
+    return home ? (this.folderService.byId().get(home)?.name ?? '') : '';
+  });
+
   /** ♥: the song (any of its versions) is in Preferiti. */
   protected readonly favorite = computed(() => this.folderService.isFavorite(this.versions().map((v) => v.id)));
 

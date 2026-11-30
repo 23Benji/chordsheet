@@ -29,9 +29,10 @@
         <span class="field-label">{{ ft.pickerLabel }}</span>
         <app-folder-picker [(selected)]="importFolders" [hint]="ft.importPickerHint" />
       </div>
-      @if (pending.conflicts) {
+      <app-numbering-select class="numbering-field" [home]="importHome()" (homeChange)="importHome.set($event)" [hint]="nt.hint" />
+      @if (conflicts()) {
         <h3 class="conflict-title">{{ it.conflictTitle }}</h3>
-        <p class="muted">{{ it.conflictMessage(pending.conflicts) }}</p>
+        <p class="muted">{{ it.conflictMessage(conflicts()) }}</p>
         <button type="button" class="option" (click)="resolveImport('replace')">
           <span class="icon-tile"><app-icon name="restore" /></span>
           <span class="row-text"><span class="row-label">{{ it.replace }}</span><span class="row-hint">{{ it.replaceHint }}</span></span>

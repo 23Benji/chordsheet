@@ -1,5 +1,5 @@
 // Setlists ("scalette"): pure helpers and the share format.
-import { Setlist, SetlistItem, Song } from './models';
+import { Folder, Setlist, SetlistItem, Song } from './models';
 import { normalize } from './search';
 import { numberLabel, parseSongNumber } from './song-meta';
 
@@ -51,10 +51,12 @@ export interface SharedSetlist {
   version: 1;
   name: string;
   date?: string;
-  items: { number: string; title: string; transpose?: number; note?: string }[];
+  /** `folder`: for a song numbered in a folder of its own, that folder's name (1.49). */
+  items: { number: string; title: string; transpose?: number; note?: string; folder?: string }[];
 }
 
-export function exportSetlist(setlist: Setlist, songs: ReadonlyMap<string, Song>): SharedSetlist {
+/** `folders`: to name the folder of songs numbered in a folder of their own. */
+export function exportSetlist(setlist: Setlist, songs: ReadonlyMap<string, Song>, folders: readonly Folder[] = []): SharedSetlist {
   return {
     format: SETLIST_FORMAT,
     version: 1,
@@ -63,7 +65,8 @@ export function exportSetlist(setlist: Setlist, songs: ReadonlyMap<string, Song>
     items: setlist.items.flatMap((item) => {
       const song = songs.get(item.songId);
       if (!song) return [];
-      return [{ number: numberLabel(song), title: song.title, transpose: item.transpose, note: item.note }];
+      const folder = song.home ? folders.find((f) => f.id === song.home)?.name : undefined;
+      return [{ number: numberLabel(song), title: song.title, transpose: item.transpose, note: item.note, ...(folder ? { folder } : {}) }];
     }),
   };
 }
@@ -80,7 +83,7 @@ export interface ImportResult {
 }
 
 /** Reads a shared setlist file; throws on anything that isn't one. */
-export function importSetlist(json: string, songs: readonly Song[], now = Date.now()): ImportResult {
+export function importSetlist(json: string, songs: readonly Song[], now = Date.now(), folders: readonly Folder[] = []): ImportResult {
   let data: SharedSetlist;
   try {
     data = JSON.parse(json);
@@ -88,17 +91,28 @@ export function importSetlist(json: string, songs: readonly Song[], now = Date.n
     throw new Error('not-json');
   }
   if (data?.format !== SETLIST_FORMAT || !Array.isArray(data.items)) throw new Error('not-a-setlist');
-  return importSharedSetlist(data, songs, now);
+  return importSharedSetlist(data, songs, now, folders);
 }
 
-/** A shared setlist (from a file or a link) → a new setlist of this library, matched by number, then title. */
-export function importSharedSetlist(data: SharedSetlist, songs: readonly Song[], now = Date.now()): ImportResult {
+/**
+ * A shared setlist (from a file or a link) → a new setlist of this library,
+ * matched by number within its numbering (the folder, by name; none = the
+ * main songbook), then by title.
+ */
+export function importSharedSetlist(
+  data: SharedSetlist,
+  songs: readonly Song[],
+  now = Date.now(),
+  folders: readonly Folder[] = [],
+): ImportResult {
   const setlist = newSetlist(String(data.name || 'Scaletta'), data.date, now);
   const missing: string[] = [];
+  const homeName = (song: Song) => (song.home ? normalize(folders.find((f) => f.id === song.home)?.name ?? '') : '');
   for (const shared of data.items) {
     const { number, suffix } = parseSongNumber(shared.number);
+    const wanted = normalize(typeof shared.folder === 'string' ? shared.folder : '');
     const song =
-      (number !== null && songs.find((s) => s.number === number && s.suffix === suffix)) ||
+      (number !== null && songs.find((s) => s.number === number && s.suffix === suffix && homeName(s) === wanted)) ||
       songs.find((s) => normalize(s.title) === normalize(shared.title ?? ''));
     if (!song) {
       missing.push(shared.number ? `${shared.number} ${shared.title}` : shared.title);

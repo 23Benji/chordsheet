@@ -74,4 +74,20 @@ describe('setlist link', () => {
     expect(linkFragment('https://23benji.github.io/chordsheet/')).toBeNull();
     expect(linkFragment('')).toBeNull();
   });
+
+  it('a song numbered in a folder travels with the folder\'s name and finds that folder\'s song', async () => {
+    const main = songFromChordPro('{title: Io lodo Te}\n{meta: numero 1}\n[C]x', '', 'bundled');
+    const mine = { ...songFromChordPro('{title: Il mio canto}\n{meta: numero 1}\n[G]x', '', 'created'), home: 'f1' };
+    const folders = [{ id: 'f1', name: 'Miei canti', songIds: [mine.id], createdAt: 0, updatedAt: 0 }];
+    const both: SharedSetlist = {
+      format: SETLIST_FORMAT,
+      version: 1,
+      name: 'Prova',
+      items: [{ number: '1', title: '', folder: 'Miei canti' }, { number: '1', title: '' }],
+    };
+    const decoded = await decodeSetlistLink(await encodeSetlistLink(both));
+    expect(decoded.items.map((i) => i.folder)).toEqual(['Miei canti', undefined]);
+    const { setlist } = importSharedSetlist(decoded, [main, mine], 0, folders);
+    expect(setlist.items.map((i) => i.songId)).toEqual([mine.id, main.id]);
+  });
 });

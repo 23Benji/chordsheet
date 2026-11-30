@@ -18,6 +18,10 @@
           @if (label()) {
             <span class="number-inline">{{ label() }} ·</span>
           }
+          @if (homeName(); as home) {
+            <!-- The number belongs to this folder's own numbering. -->
+            <span class="muted">{{ home }} ·</span>
+          }
           @if (keys().shapeKey; as key) {
             <span>{{ t.key }} <strong>{{ key }}</strong></span>
             @if (keys().soundingKey !== keys().originalKey && keys().originalKey) {

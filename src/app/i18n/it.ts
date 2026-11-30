@@ -66,6 +66,8 @@ export const IT = {
     settings: 'Impostazioni',
     versions: (n: number) => `${n} versioni`,
     versionsHint: 'Questo canto ha più versioni: scegli quale nella pagina del canto',
+    homeHint: (folder: string) => `Numero della cartella «${folder}»`,
+    searchEverywhere: 'Cerca in tutti i canti',
   },
 
   favorites: {
@@ -75,6 +77,14 @@ export const IT = {
     added: (title: string) => `“${title}” aggiunto ai Preferiti.`,
     removed: (title: string) => `“${title}” tolto dai Preferiti.`,
     empty: 'Nessun preferito. Apri un canto e tocca il cuore per aggiungerlo qui.',
+  },
+
+  /** Each folder can number its songs on its own (1.49). */
+  numbering: {
+    label: 'Numerazione',
+    main: 'Generale',
+    folder: (name: string) => `Cartella “${name}”`,
+    hint: 'Ogni cartella può avere i suoi numeri: il 12 di una cartella non è il 12 generale.',
   },
 
   folders: {
@@ -565,6 +575,8 @@ export const IT = {
     none: 'Nessun canto con questo numero',
     hint: 'Invio per aprire · Esc per annullare',
     cancelHint: 'Esc per annullare',
+    chooseHint: '↑ ↓ per scegliere · Invio per aprire · Esc per annullare',
+    main: 'Generale',
   },
 
   /** "Chitarra": the home of the guitar tools (bottom-bar tab, only with Strumento = Chitarra). */

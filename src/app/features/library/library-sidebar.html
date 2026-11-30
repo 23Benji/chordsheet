@@ -158,6 +158,12 @@
     }
   } @empty {
     <p class="empty">{{ folder() && !query() && filter() === 'all' ? (inFavorites() ? favT.empty : ft.emptyFolder) : t.empty }}</p>
+    @if (folder() && query().trim()) {
+      <!-- Searching inside a folder finds only its songs; one tap widens the search. -->
+      <button type="button" class="btn search-all" (click)="searchEverywhere()">
+        <app-icon name="search" /> {{ t.searchEverywhere }}
+      </button>
+    }
   }
   @if (results().length) {
     <!-- iPhone: the count sits under the list (the row above is hidden there). -->
@@ -173,6 +179,9 @@
     <span class="pill pill-secondary">–</span>
   }
   <span class="name">{{ song.title }}</span>
+  @if (homeLabel(song); as home) {
+    <span class="home" [title]="t.homeHint(home)"><app-icon name="folder" />{{ home }}</span>
+  }
   @let versions = versionCount(song);
   @if (versions > 1) {
     <span class="pill pill-secondary versions" [title]="t.versionsHint">{{ t.versions(versions) }}</span>

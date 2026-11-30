@@ -66,14 +66,15 @@ export function numberLabel(song: { number: number | null; suffix: string }): st
 
 /** Sort comparator: by number then suffix; songs without number go last, by title. */
 export function compareByNumber(
-  a: { number: number | null; suffix: string; title: string },
-  b: { number: number | null; suffix: string; title: string },
+  a: { number: number | null; suffix: string; title: string; home?: string },
+  b: { number: number | null; suffix: string; title: string; home?: string },
 ): number {
   if (a.number === null || b.number === null) {
     if (a.number !== b.number) return a.number === null ? 1 : -1;
     return compareByTitle(a, b);
   }
-  return a.number - b.number || a.suffix.localeCompare(b.suffix);
+  // Same number in two numberings: the main songbook's first; versions stay together.
+  return a.number - b.number || (a.home ?? '').localeCompare(b.home ?? '') || a.suffix.localeCompare(b.suffix);
 }
 
 export function compareByTitle(a: { title: string }, b: { title: string }): number {

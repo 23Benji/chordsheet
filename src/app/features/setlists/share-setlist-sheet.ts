@@ -5,6 +5,7 @@ import { Qr, makeQr } from '../../core/qr';
 import { encodeSetlistLink, setlistLinkUrl } from '../../core/setlist-link';
 import { exportSetlist, setlistFileName } from '../../core/setlists';
 import { IT } from '../../i18n/it';
+import { FolderService } from '../../services/folder.service';
 import { LibraryService } from '../../services/library.service';
 import { ToastService } from '../../services/toast.service';
 import { Icon } from '../../ui/icon';
@@ -47,6 +48,7 @@ import { Icon } from '../../ui/icon';
 })
 export class ShareSetlistSheet {
   private readonly library = inject(LibraryService);
+  private readonly folderService = inject(FolderService);
   private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly IT = IT;
@@ -66,7 +68,7 @@ export class ShareSetlistSheet {
     this.failed.set(false);
     this.dialog().nativeElement.showModal();
     try {
-      const encoded = await encodeSetlistLink(exportSetlist(setlist, this.library.byId()));
+      const encoded = await encodeSetlistLink(exportSetlist(setlist, this.library.byId(), this.folderService.folders()));
       const url = setlistLinkUrl(document.baseURI, encoded);
       this.url.set(url);
       this.qr.set(await makeQr(url));
@@ -108,7 +110,7 @@ export class ShareSetlistSheet {
   /** The .json file, as before (for computers, e-mail, or a backup of the setlist). */
   protected shareFile(): void {
     if (!this.setlist) return;
-    const json = JSON.stringify(exportSetlist(this.setlist, this.library.byId()), null, 2);
+    const json = JSON.stringify(exportSetlist(this.setlist, this.library.byId(), this.folderService.folders()), null, 2);
     void shareOrDownload(setlistFileName(this.setlist), json);
   }
 

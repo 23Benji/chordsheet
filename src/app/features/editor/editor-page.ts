@@ -32,6 +32,8 @@ import { numberLabel, parseSongNumber } from '../../core/song-meta';
 import { IT } from '../../i18n/it';
 import { AnnotationService } from '../../services/annotation.service';
 import { FolderService } from '../../services/folder.service';
+import { NumberingSelect } from '../../ui/numbering-select';
+import { FAVORITES_ID } from '../../core/folders';
 import { LayoutService } from '../../services/layout.service';
 import { LibraryService } from '../../services/library.service';
 import { ToastService, UNDO_MS } from '../../services/toast.service';
@@ -50,7 +52,7 @@ const COALESCE_MS = 1500;
 
 @Component({
   selector: 'app-editor-page',
-  imports: [CdkScrollable, Icon, VisualEditor, SourceEditor, SongSheet, ConfirmDialog, Popover, FolderPicker, NgTemplateOutlet],
+  imports: [CdkScrollable, Icon, VisualEditor, SourceEditor, SongSheet, ConfirmDialog, Popover, FolderPicker, NumberingSelect, NgTemplateOutlet],
   templateUrl: './editor-page.html',
   styleUrl: './editor-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,7 +97,8 @@ export class EditorPage implements OnInit, OnDestroy {
 
   /** Text as last saved/opened (normalised), to know if there are unsaved changes. */
   private readonly savedText = signal('');
-  protected readonly dirty = computed(() => this.text() !== this.savedText());
+  protected readonly dirty = computed(() => this.text() !== this.savedText() || this.home() !== this.savedHomeSignal());
+  private readonly savedHomeSignal = signal('');
   private leaving = false;
   private sidebarWasOpen = true;
 
@@ -113,6 +116,14 @@ export class EditorPage implements OnInit, OnDestroy {
    * library, so "Nuovo canto" while looking at "Natale" files it there.
    */
   protected readonly folderIds = signal<string[]>([]);
+  protected readonly nt = IT.numbering;
+
+  /**
+   * "Numerazione": the folder whose numbers this song uses ('' = Generale).
+   * A new song starts with the folder open in the library, so "Nuovo canto"
+   * inside "Miei canti" can be number 1 there even if the main songbook has a 1.
+   */
+  protected readonly home = signal('');
 
   protected readonly error = signal<string | null>(null);
   protected readonly detectedKey = computed(() => detectedKey(this.doc()));
@@ -141,6 +152,9 @@ export class EditorPage implements OnInit, OnDestroy {
     this.cursor.set(0);
     const current = this.folders.current();
     if (!song && current) this.folderIds.set([current]);
+    const home = song ? (song.home ?? '') : current && current !== FAVORITES_ID ? current : '';
+    this.home.set(home);
+    this.savedHomeSignal.set(home); // a new song's starting numbering isn't a change
     // More room for editing; the sidebar comes back as it was when leaving.
     this.sidebarWasOpen = this.layout.sidebarOpen();
     this.layout.sidebarOpen.set(false);
@@ -269,7 +283,7 @@ export class EditorPage implements OnInit, OnDestroy {
     const numberText = this.mode() === 'visual' ? this.doc().meta.number.trim() : null;
     if (numberText && parseSongNumber(numberText).number === null) return this.t.errors.number;
     if (fields.number !== null) {
-      const other = this.library.findByNumber(fields.number, fields.suffix, this.song()?.id);
+      const other = this.library.findByNumber(fields.number, fields.suffix, this.song()?.id, this.home());
       if (other) return this.t.errors.numberTaken(numberLabel(fields), other.title);
     }
     return null;
@@ -305,9 +319,14 @@ export class EditorPage implements OnInit, OnDestroy {
       }
     }
     const existing = this.song();
-    const song = existing ? withChordPro(existing, text) : songFromChordPro(text, '', 'created');
+    const { home: _old, ...base } = existing ? withChordPro(existing, text) : songFromChordPro(text, '', 'created');
+    const home = this.home();
+    const song = home ? { ...base, home } : base;
     await this.library.saveSong(song);
-    if (!existing) await this.folders.addSongs(this.folderIds(), [song.id]);
+    // A song numbered in a folder is also in that folder.
+    const folderIds = [...(existing ? [] : this.folderIds()), ...(home ? [home] : [])];
+    if (folderIds.length) await this.folders.addSongs(folderIds, [song.id]);
+    this.savedHomeSignal.set(home);
     // Personal notes follow their lines to the new text (SPEC §4.1).
     const orphans = existing ? await this.annotations.reanchorSong(song.id, parseChordPro(text)) : 0;
     this.toast.show(orphans ? IT.notes.orphanedAfterSave(orphans) : this.t.saved);
