@@ -484,7 +484,7 @@ Agreed in chat. One at a time, one version bump + push at the end. Benji picked 
 - [x] Digits can't be assigned in "Tasti" any more (they're for this)
 - [x] Real app at 1280: 12 + Enter, 4 + pause, 999 (no song), Esc, typing in the search, presentation unchanged
 
-## 1.49 — Solos, Preferiti, numbers per folder (Benji, 2026-11-30)
+## 1.49 — Solos, Preferiti, numbers per folder (Benji, 2026-11-30) ✓
 Agreed in chat. One at a time, one version bump + push at the end.
 - [x] Solo in the song: options page (https://claude.ai/artifact/Fvx6WkzWQLDLEuByzyFmwc), Benji leaned to C but can't tap while playing → A. Each row of six strings is one piece; the whole solo moves to the next column when it fits there, a longer one breaks only between rows ("ASSOLO · SEGUE" on top); rows rebuilt to the column width (writer-style tabs only, hand-written ones keep their rows). Checked in Chrome + WebKit at 1280, iPad 1180 and 390, text 100 % and 150 %
 - [x] Preferiti: one list, ♥ in the song's app bar (coral when on, toast), "Preferiti" under "Con le mie note" in the library's "Mostra" menu (count, own empty text, only "Condividi"), first choice in the selection "Cartella" sheet and the new-song/import folder chips. Stored as a folder with the fixed id "preferiti" (backups + sync carry it); never renamed/deleted. Numbers per folder must NOT use it as a home folder
