@@ -5,6 +5,13 @@ import { Folder } from './models';
 import { normalize } from './search';
 import { Versioned } from './versions';
 
+/**
+ * "Preferiti": one built-in list of favourite songs from any folder. It is
+ * stored as a folder with this fixed id, so backups and sync carry it like any
+ * folder, and two devices merge it as one. It isn't listed among the folders.
+ */
+export const FAVORITES_ID = 'preferiti';
+
 export function cleanFolderName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
 }

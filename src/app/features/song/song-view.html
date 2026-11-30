@@ -42,6 +42,17 @@
         </p>
       </div>
       <div class="actions">
+        <button
+          type="button"
+          class="btn icon-btn favorite"
+          [class.on]="favorite()"
+          [attr.aria-pressed]="favorite()"
+          [attr.aria-label]="favorite() ? ft.remove : ft.add"
+          [title]="favorite() ? ft.remove : ft.add"
+          (click)="toggleFavorite()"
+        >
+          <app-icon name="heart" />
+        </button>
         <button type="button" class="btn perform" (click)="perform()" [title]="pt.enter">
           <app-icon name="stage" /><span class="perform-label">{{ t.perform }}</span>
         </button>

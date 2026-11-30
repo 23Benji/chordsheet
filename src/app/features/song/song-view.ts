@@ -38,6 +38,7 @@ import { SettingsService } from '../../services/settings.service';
 import { SongPrefsService } from '../../services/song-prefs.service';
 import { SoloDraftService } from '../../services/solo-draft.service';
 import { ToastService } from '../../services/toast.service';
+import { FolderService } from '../../services/folder.service';
 import { Icon } from '../../ui/icon';
 import { Pager } from '../../ui/pager';
 import { Swipe } from '../../ui/swipe';
@@ -115,6 +116,20 @@ export class SongView {
     return song ? numberLabel(song) : '';
   });
   /** All versions of this song (123, 123b …); the switcher shows when > 1. */
+  private readonly folderService = inject(FolderService);
+  protected readonly ft = IT.favorites;
+  /** ♥: the song (any of its versions) is in Preferiti. */
+  protected readonly favorite = computed(() => this.folderService.isFavorite(this.versions().map((v) => v.id)));
+
+  /** ♥ in the app bar: adds the song (all its versions) to Preferiti, or takes it out. */
+  protected async toggleFavorite(): Promise<void> {
+    const song = this.song();
+    if (!song) return;
+    const on = !this.favorite();
+    await this.folderService.setFavorite(this.versions().map((v) => v.id), on);
+    this.toast.show(on ? this.ft.added(song.title) : this.ft.removed(song.title));
+  }
+
   protected readonly versions = computed(() => {
     const song = this.song();
     return song ? this.library.versionsOf(song) : [];

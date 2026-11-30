@@ -91,7 +91,7 @@
   <kbd class="kbd" aria-hidden="true" [title]="t.searchHint">/</kbd>
 </div>
 <button type="button" class="scope" [class.on]="scopeActive()" [attr.aria-label]="t.showLabel(scopeLabel())" [title]="t.showLabel(scopeLabel())" (click)="chooseScope()">
-  <app-icon [name]="folder() ? 'folder' : filter() === 'notes' ? 'note' : 'library'" />
+  <app-icon [name]="inFavorites() ? 'heart' : folder() ? 'folder' : filter() === 'notes' ? 'note' : 'library'" />
   <span class="scope-name">{{ scopeLabel() }}</span>
   <app-icon class="caret" name="chevronDown" />
 </button>
@@ -157,7 +157,7 @@
       </a>
     }
   } @empty {
-    <p class="empty">{{ folder() && !query() && filter() === 'all' ? ft.emptyFolder : t.empty }}</p>
+    <p class="empty">{{ folder() && !query() && filter() === 'all' ? (inFavorites() ? favT.empty : ft.emptyFolder) : t.empty }}</p>
   }
   @if (results().length) {
     <!-- iPhone: the count sits under the list (the row above is hidden there). -->

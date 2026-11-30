@@ -13,7 +13,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { entryKey, folderEntries } from '../../core/folders';
+import { FAVORITES_ID, entryKey, folderEntries } from '../../core/folders';
 import { SelectionBar } from './selection-bar';
 import { Song } from '../../core/models';
 import { searchSongs } from '../../core/search';
@@ -65,6 +65,7 @@ export class LibrarySidebar {
   protected readonly layout = inject(LayoutService);
   protected readonly t = IT.library;
   protected readonly ft = IT.folders;
+  protected readonly favT = IT.favorites;
   protected readonly st = IT.setlists;
   protected readonly ss = IT.settings;
   protected readonly cf = IT.chordFinder;
@@ -161,8 +162,12 @@ export class LibrarySidebar {
 
   /** Label of the pull-down next to the search: the folder, "Con le mie note" or "Tutti i canti". */
   protected readonly scopeLabel = computed(
-    () => this.folder()?.name ?? (this.filter() === 'notes' ? this.t.withNotes : this.t.allSongs),
+    () =>
+      (this.inFavorites() ? IT.favorites.title : this.folder()?.name) ??
+      (this.filter() === 'notes' ? this.t.withNotes : this.t.allSongs),
   );
+  /** Preferiti is open (a built-in folder: its own icon, name and empty text, no rename/delete). */
+  protected readonly inFavorites = computed(() => this.folder()?.id === FAVORITES_ID);
   /** Highlighted when it narrows the list (anything but "Tutti i canti"). */
   protected readonly scopeActive = computed(() => !!this.folder() || this.filter() === 'notes');
 
@@ -191,6 +196,13 @@ export class LibrarySidebar {
         hint: `${this.entries(songs.filter(this.matchesFilter('notes')))}`,
         checked: !folder && notes,
       },
+      {
+        id: 'favorites',
+        label: IT.favorites.title,
+        icon: 'heart',
+        hint: `${folderEntries(this.folderService.favorites(), byId).size}`,
+        checked: folder?.id === FAVORITES_ID,
+      },
       ...folders.map(
         (f, i): SheetAction => ({
           id: `folder:${f.id}`,
@@ -207,13 +219,15 @@ export class LibrarySidebar {
         ? ([{ id: 'trash', label: IT.trash.menu, icon: 'trash', hint: `${this.trash.count()}` }] satisfies SheetAction[])
         : []),
       // The open folder's own actions, spelled out (one step, no sub-menu).
-      ...(folder
-        ? ([
-            { id: 'rename', label: this.t.folderRename(folder.name), icon: 'edit', divider: true },
-            { id: 'share', label: this.t.folderShare(folder.name), icon: 'share' },
-            { id: 'delete', label: this.t.folderDelete(folder.name), icon: 'trash', danger: true },
-          ] satisfies SheetAction[])
-        : []),
+      ...(folder && folder.id === FAVORITES_ID
+        ? ([{ id: 'share', label: this.t.folderShare(IT.favorites.title), icon: 'share', divider: true }] satisfies SheetAction[])
+        : folder
+          ? ([
+              { id: 'rename', label: this.t.folderRename(folder.name), icon: 'edit', divider: true },
+              { id: 'share', label: this.t.folderShare(folder.name), icon: 'share' },
+              { id: 'delete', label: this.t.folderDelete(folder.name), icon: 'trash', danger: true },
+            ] satisfies SheetAction[])
+          : []),
     ];
     const choice = await this.sheet().choose(this.t.showTitle, actions, this.ft.cancel);
     if (!choice) return;
@@ -229,7 +243,8 @@ export class LibrarySidebar {
       if (created) this.showScope(created.id, 'all');
       return;
     }
-    if (choice === 'all' || choice === 'notes') this.showScope(null, choice);
+    if (choice === 'favorites') this.showScope(FAVORITES_ID, 'all');
+    else if (choice === 'all' || choice === 'notes') this.showScope(null, choice);
     else this.showScope(choice.slice('folder:'.length), 'all');
   }
 
@@ -350,6 +365,7 @@ export class LibrarySidebar {
    */
   private pickFolder(title: string, exceptId?: string): Promise<string | null> {
     const actions: SheetAction[] = [
+      ...(exceptId === FAVORITES_ID ? [] : [{ id: FAVORITES_ID, label: IT.favorites.title, icon: 'heart' } satisfies SheetAction]),
       ...this.folderService
         .folders()
         .filter((f) => f.id !== exceptId)

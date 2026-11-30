@@ -68,6 +68,15 @@ export const IT = {
     versionsHint: 'Questo canto ha più versioni: scegli quale nella pagina del canto',
   },
 
+  favorites: {
+    title: 'Preferiti',
+    add: 'Aggiungi ai Preferiti',
+    remove: 'Togli dai Preferiti',
+    added: (title: string) => `“${title}” aggiunto ai Preferiti.`,
+    removed: (title: string) => `“${title}” tolto dai Preferiti.`,
+    empty: 'Nessun preferito. Apri un canto e tocca il cuore per aggiungerlo qui.',
+  },
+
   folders: {
     title: 'Cartelle',
     label: 'Cartelle',

@@ -181,6 +181,16 @@
   gap: 2px;
 }
 
+// ♥ Preferiti: an outline heart; filled coral when the song is a favourite.
+.favorite {
+  color: var(--text-muted);
+
+  &.on {
+    --icon-fill: currentColor;
+    color: var(--coral);
+  }
+}
+
 // Esibizione: tinted, not a filled block — calm next to the title (the
 // iPhone shows the same accent, as a plain icon).
 .perform {

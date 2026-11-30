@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Folder } from '../core/models';
 import { DB } from '../data/db';
 import { FolderService } from './folder.service';
+import { FAVORITES_ID } from '../core/folders';
 
 function setup() {
   const rows = new Map<string, Folder>();
@@ -51,5 +52,26 @@ describe('FolderService', () => {
     await folders.remove(one.id);
     expect(folders.current()).toBeNull();
     expect(rows.has(one.id)).toBe(false);
+  });
+
+  it('Preferiti: always there, saved on the first add, not among the folders, never renamed or deleted', async () => {
+    const { folders, rows } = setup();
+    await folders.create('Natale');
+    expect(folders.favorites().songIds).toEqual([]);
+    expect(rows.has(FAVORITES_ID)).toBe(false); // nothing saved until a song is added
+    expect(folders.isFavorite(['a', 'a-b'])).toBe(false);
+
+    await folders.setFavorite(['a', 'a-b'], true);
+    expect(rows.get(FAVORITES_ID)!.songIds).toEqual(['a', 'a-b']);
+    expect(folders.isFavorite(['a-b'])).toBe(true);
+    expect(folders.folders().map((f) => f.name)).toEqual(['Natale']);
+
+    await folders.rename(folders.favorites(), 'Altro');
+    expect(await folders.remove(FAVORITES_ID)).toBeUndefined();
+    expect(folders.favorites().name).toBe('Preferiti');
+
+    await folders.forgetSong('a');
+    await folders.setFavorite(['a-b'], false);
+    expect(rows.get(FAVORITES_ID)!.songIds).toEqual([]);
   });
 });

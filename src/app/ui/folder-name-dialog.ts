@@ -128,7 +128,7 @@ export class FolderNameDialog {
   protected submit(raw: string): void {
     const name = cleanFolderName(raw);
     if (!name) return this.input().nativeElement.focus();
-    if (folderNameTaken(this.folders.folders(), name, this.renaming()?.id)) {
+    if (folderNameTaken([this.folders.favorites(), ...this.folders.folders()], name, this.renaming()?.id)) {
       this.error.set(this.t.taken);
       return;
     }

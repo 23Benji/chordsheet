@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, model, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, viewChild } from '@angular/core';
+import { FAVORITES_ID } from '../core/folders';
 import { IT } from '../i18n/it';
 import { FolderService } from '../services/folder.service';
 import { FolderNameDialog } from './folder-name-dialog';
@@ -14,10 +15,10 @@ import { Icon } from './icon';
   imports: [Icon, FolderNameDialog],
   template: `
     <div class="picker" role="group" [attr.aria-label]="t.pickerLabel">
-      @for (folder of folders.folders(); track folder.id) {
+      @for (folder of choices(); track folder.id) {
         @let on = selected().includes(folder.id);
         <button type="button" class="chip" [class.on]="on" [attr.aria-pressed]="on" (click)="toggle(folder.id)">
-          <app-icon [name]="on ? 'check' : 'folder'" />
+          <app-icon [name]="on ? 'check' : folder.id === favoritesId ? 'heart' : 'folder'" />
           {{ folder.name }}
         </button>
       }
@@ -57,6 +58,9 @@ import { Icon } from './icon';
 })
 export class FolderPicker {
   protected readonly folders = inject(FolderService);
+  protected readonly favoritesId = FAVORITES_ID;
+  /** Preferiti first, then the folders. */
+  protected readonly choices = computed(() => [this.folders.favorites(), ...this.folders.folders()]);
   private readonly nameDialog = viewChild.required(FolderNameDialog);
   protected readonly t = IT.folders;
 

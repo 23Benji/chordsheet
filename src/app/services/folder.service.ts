@@ -1,7 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { newFolder, sortFolders, withSongs, withoutSongs } from '../core/folders';
+import { FAVORITES_ID, newFolder, sortFolders, withSongs, withoutSongs } from '../core/folders';
 import { Folder } from '../core/models';
 import { DB } from '../data/db';
+import { IT } from '../i18n/it';
 
 /**
  * Folders ("cartelle"), alphabetical. Methods take song ids; callers pass all
@@ -13,8 +14,30 @@ export class FolderService {
   private readonly db = inject(DB);
   private readonly _folders = signal<Folder[]>([]);
 
-  readonly folders = computed(() => sortFolders(this._folders()));
-  readonly byId = computed(() => new Map(this._folders().map((f) => [f.id, f])));
+  /** The user's folders, alphabetical (Preferiti is not one of them). */
+  readonly folders = computed(() => sortFolders(this._folders().filter((f) => f.id !== FAVORITES_ID)));
+  /**
+   * Every folder by id, Preferiti included. Preferiti is always there: until
+   * the first song is added it's an empty one that isn't saved yet, so adding
+   * to it works like adding to any folder (the first add saves it).
+   */
+  readonly byId = computed(() => {
+    const map = new Map(this._folders().map((f) => [f.id, f]));
+    if (!map.has(FAVORITES_ID)) map.set(FAVORITES_ID, { ...newFolder(IT.favorites.title, [], 0), id: FAVORITES_ID });
+    return map;
+  });
+  readonly favorites = computed(() => this.byId().get(FAVORITES_ID)!);
+
+  /** The song (any of these ids: its versions) is in Preferiti. */
+  isFavorite(songIds: readonly string[]): boolean {
+    const favorites = new Set(this.favorites().songIds);
+    return songIds.some((id) => favorites.has(id));
+  }
+
+  /** Adds the song (all its versions) to Preferiti, or takes it out. */
+  setFavorite(songIds: readonly string[], on: boolean): Promise<void> {
+    return on ? this.addSongs([FAVORITES_ID], songIds) : this.removeSongs([FAVORITES_ID], songIds);
+  }
 
   /**
    * The folder shown in the library (null = all songs). Kept here, not in the
@@ -45,11 +68,13 @@ export class FolderService {
   }
 
   rename(folder: Folder, name: string): Promise<void> {
+    if (folder.id === FAVORITES_ID) return Promise.resolve(); // built in: keeps its name
     return this.put({ ...folder, name: name.trim(), updatedAt: Date.now() });
   }
 
   /** Deletes the folder only; its songs stay in the library. Returns it, for "Annulla". */
   async remove(id: string): Promise<Folder | undefined> {
+    if (id === FAVORITES_ID) return undefined; // built in: can't be deleted
     const removed = this.byId().get(id);
     if (this.current() === id) this.current.set(null);
     this._folders.update((list) => list.filter((f) => f.id !== id));

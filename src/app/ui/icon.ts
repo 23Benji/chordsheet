@@ -55,7 +55,7 @@ export type { IconName } from './icons';
     svg {
       width: 100%;
       height: 100%;
-      fill: none;
+      fill: var(--icon-fill, none); // a parent can fill it (the ♥ of a favourite)
       stroke: currentColor;
       stroke-width: 1.75;
       stroke-linecap: round;

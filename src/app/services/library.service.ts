@@ -161,7 +161,8 @@ export class LibraryService {
       songs: this._songs().filter((s) => gone.has(s.id)),
       prefs: [],
       annotations: [],
-      folders: this.folders.folders().filter((f) => f.songIds.some((id) => gone.has(id))),
+      // Every folder, Preferiti included, so "Annulla" and the Cestino put the songs back in all of them.
+      folders: [...this.folders.byId().values()].filter((f) => f.songIds.some((id) => gone.has(id))),
     };
     if (!ids.length) return deleted;
     let trashed: TrashEntry[] = [];
