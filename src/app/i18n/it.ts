@@ -186,6 +186,8 @@ export const IT = {
       outro: 'Finale',
     },
     personalChord: 'Accordo personale',
+    /** On top of a Tab/Assolo row that continues in the next column. */
+    tabContinued: (title: string) => `${title || 'Assolo'} · segue`,
     perform: 'Esibizione',
     controls: 'Controlli del canto',
     keyPanel: 'Tonalità e capo',

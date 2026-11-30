@@ -158,6 +158,79 @@ export function tabText(items: readonly TabItem[], rowWidth = TAB_ROW_WIDTH): st
     .join('\n\n');
 }
 
+/**
+ * A Tab/Assolo text split into its rows (the blocks between empty lines). The
+ * song view draws each row as one piece that a page or column never cuts.
+ * Works for hand-written tabs too: whatever sits between empty lines stays together.
+ */
+export function tabBlocks(text: string): string[] {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n+/)
+    .map((block) => block.replace(/^(?:[ \t]*\n)+/, '').trimEnd())
+    .filter((block) => block.trim() !== '');
+}
+
+/** Narrowest row the song view rebuilds a tab to (a bar or two still fits). */
+export const MIN_TAB_WIDTH = 16;
+
+/**
+ * The rows of a Tab/Assolo, rebuilt to be at most `maxChars` wide (the column
+ * of the song view). Only tabs in the usual form are rebuilt: every row has the
+ * same string names, one per line ("e|…|"), with the bar lines "|" at the same
+ * places on all strings — the solo writer writes them like that. Bars are
+ * never cut; a bar wider than the column gets a row of its own. Anything else
+ * (a hand-written tab, chords, words) keeps its own rows.
+ */
+export function fitTabRows(text: string, maxChars: number | null): string[] {
+  const blocks = tabBlocks(text);
+  if (maxChars === null || !blocks.length) return blocks;
+  const parsed = blocks.map(parseTabBlock);
+  const first = parsed[0];
+  if (!first || parsed.some((p) => !p || p.names.join() !== first.names.join())) return blocks;
+  const bars = parsed.flatMap((p) => p!.bars);
+  const nameWidth = first.names[0].length;
+  const width = Math.max(MIN_TAB_WIDTH, maxChars);
+  const rows: string[][][] = [];
+  let row: string[][] = [];
+  let used = nameWidth + 1;
+  for (const bar of bars) {
+    const barWidth = bar[0].length + 1; // the bar and the "|" after it
+    if (row.length && used + barWidth > width) {
+      rows.push(row);
+      row = [];
+      used = nameWidth + 1;
+    }
+    row.push(bar);
+    used += barWidth;
+  }
+  if (row.length) rows.push(row);
+  return rows.map((r) => first.names.map((name, s) => `${name}|${r.map((bar) => bar[s]).join('|')}|`).join('\n'));
+}
+
+/** A row of tab as its string names and its bars (each bar: one piece of text per string). */
+function parseTabBlock(block: string): { names: string[]; bars: string[][] } | null {
+  const lines = block.split('\n');
+  if (lines.length < 2) return null;
+  const names: string[] = [];
+  const parts: string[][] = [];
+  for (const line of lines) {
+    const match = /^([A-Za-z#b ]{1,3})\|(.*)\|\s*$/.exec(line.trimEnd());
+    if (!match) return null;
+    names.push(match[1]);
+    parts.push(match[2].split('|'));
+  }
+  // Same name width, same bars on every string, each bar as wide on every string.
+  if (names.some((n) => n.length !== names[0].length)) return null;
+  const count = parts[0].length;
+  if (parts.some((p) => p.length !== count)) return null;
+  for (let b = 0; b < count; b++) {
+    if (parts.some((p) => p[b].length !== parts[0][b].length) || parts[0][b].length === 0) return null;
+  }
+  const bars = Array.from({ length: count }, (_, b) => parts.map((p) => p[b]));
+  return { names, bars };
+}
+
 /** Saved drafts come back from localStorage: keep only well-formed items. */
 export function sanitizeItems(value: unknown): TabItem[] {
   if (!Array.isArray(value)) return [];

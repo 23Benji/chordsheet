@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, output, signal } from '@angular/core';
 import { Segment, Sheet, SheetLine, isChordNote, lyricsOnlySheet } from '../../core/chordpro';
 import { IntroView } from '../../core/intro';
+import { fitTabRows } from '../../core/tab-writer';
 import { Annotation } from '../../core/models';
 import { IT } from '../../i18n/it';
 import { Icon } from '../../ui/icon';
@@ -55,6 +56,90 @@ export class SongSheet {
 
   protected readonly t = IT.song;
   protected readonly isChordNote = isChordNote;
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** How many characters of tab fit across a Tab/Assolo block (null until measured). */
+  private readonly tabWidth = signal<number | null>(null);
+
+  /** Each Tab/Assolo as rows rebuilt to the block's width (annotation id → rows). */
+  private readonly tabRows = computed(() => {
+    const width = this.tabWidth();
+    const rows = new Map<string, string[]>();
+    for (const notes of this.annotations().values()) {
+      for (const a of notes) if (a.type === 'tab') rows.set(a.id, fitTabRows(a.text, width));
+    }
+    return rows;
+  });
+
+  protected tabRowsOf(tab: Annotation): string[] {
+    return this.tabRows().get(tab.id) ?? [];
+  }
+
+  constructor() {
+    // Tabs depend on the laid-out page: how wide a block is (its rows are rebuilt
+    // to fit) and which column each row landed in (a row that continues in the
+    // next column gets "Assolo · segue"). So this runs after each render
+    // (afterRenderEffect re-runs when the song or its notes change) and when
+    // sizes change (text size, window, columns).
+    afterRenderEffect(() => {
+      this.shown();
+      this.tabRows();
+      this.layoutTabs();
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const resize = new ResizeObserver(() => this.layoutTabs());
+      resize.observe(this.host.nativeElement);
+      this.resize = resize;
+      inject(DestroyRef).onDestroy(() => resize.disconnect());
+    }
+  }
+
+  private resize: ResizeObserver | null = null;
+
+  /** The row has a Tab/Assolo under it (it is then laid out so the solo can move to the next column). */
+  protected hasTab(notes: Annotation[]): boolean {
+    return !this.lyricsOnly() && notes.some((a) => a.type === 'tab');
+  }
+
+  private layoutTabs(): void {
+    const width = this.measureTabWidth();
+    // A new width rebuilds the rows; the next render comes back here to mark them.
+    if (width !== null && width !== this.tabWidth()) this.tabWidth.set(width);
+    else this.markContinuedTabs();
+  }
+
+  /** Characters of tab that fit across a block: its width over the width of one monospace character. */
+  private measureTabWidth(): number | null {
+    const row = this.host.nativeElement.querySelector<HTMLElement>('.tab-row');
+    const pre = row?.querySelector('pre');
+    if (!row || !pre || row.clientWidth <= 0) return null;
+    const style = getComputedStyle(pre);
+    const context = (this.canvas ??= document.createElement('canvas')).getContext('2d');
+    if (!context) return null;
+    context.font = `${style.fontSize} ${style.fontFamily}`;
+    const char = context.measureText('0'.repeat(20)).width / 20;
+    return char > 0 ? Math.floor(row.clientWidth / char) - 1 : null;
+  }
+
+  private canvas: HTMLCanvasElement | null = null;
+
+  /**
+   * Marks the tab rows that start in another column than the row before them.
+   * Marking a row only adds a caption on top of it, so it never moves it back:
+   * this can't flip back and forth.
+   */
+  private markContinuedTabs(): void {
+    for (const figure of this.host.nativeElement.querySelectorAll<HTMLElement>('figure.tab')) {
+      this.resize?.observe(figure); // its size changes with the text size
+      const rows = figure.querySelectorAll<HTMLElement>('.tab-row');
+      for (let i = 1; i < rows.length; i++) {
+        const before = rows[i - 1].getBoundingClientRect();
+        const here = rows[i].getBoundingClientRect();
+        rows[i].classList.toggle('continued', Math.abs(here.left - before.left) > before.width / 2);
+      }
+    }
+  }
 
   /** Line `i` is part of the marked intro (not shown in "Solo testo"). */
   protected introAt(lines: SheetLine[], i: number): boolean {

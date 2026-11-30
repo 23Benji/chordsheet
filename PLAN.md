@@ -486,7 +486,7 @@ Agreed in chat. One at a time, one version bump + push at the end. Benji picked 
 
 ## 1.49 — Solos, Preferiti, numbers per folder (Benji, 2026-11-30)
 Agreed in chat. One at a time, one version bump + push at the end.
-- [ ] Solo in the song: today the Tab/Assolo block is cut wherever the column ends (even mid-strings) and spills onto the next page. Options page first (A tidy inline: 6-line pieces kept whole, rewrapped to the column, "Assolo (segue)" · B chip "♪ Assolo intro" → full solo on tap · C mix), then build his pick
+- [x] Solo in the song: options page (https://claude.ai/artifact/Fvx6WkzWQLDLEuByzyFmwc), Benji leaned to C but can't tap while playing → A. Each row of six strings is one piece; the whole solo moves to the next column when it fits there, a longer one breaks only between rows ("ASSOLO · SEGUE" on top); rows rebuilt to the column width (writer-style tabs only, hand-written ones keep their rows). Checked in Chrome + WebKit at 1280, iPad 1180 and 390, text 100 % and 150 %
 - [ ] Preferiti: one list, heart button in the song, at the top of the folder menu; songs keep their number and home folder; sorted like the library
 - [ ] Numbers per folder: each song has one home folder for its number (folder you're in when you create/import it); church songs 1–150 and Benji's own songs can both start at 1. Existing songs stay in the main songbook, nothing renumbered. Versions (12b) = same home + number. Editor number check, import, sync, backup merge and setlist links match on home + number
 - [ ] Number keys follow the folder: in a folder → that folder's song; in "Tutti i canti" with several → box lists them with the folder name, ↑↓ + Enter, no auto-open. Library list in "Tutti i canti": both rows, small folder label

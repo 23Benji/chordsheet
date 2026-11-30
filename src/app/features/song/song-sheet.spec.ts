@@ -93,6 +93,7 @@ describe('SongSheet', () => {
     expect(row.querySelector('.note.note-coral')?.textContent).toBe('piano');
     expect(row.querySelector('.tab figcaption')?.textContent).toBe('Assolo intro');
     expect(row.querySelector('.tab pre')?.textContent).toBe('e|---0---|');
+    expect(row.classList).toContain('with-tab');
     const personal = row.querySelector('.chord.personal')!;
     expect(personal.textContent).toBe('Fmaj7');
     expect(personal.nextElementSibling?.textContent).toBe('F'); // above the original F
@@ -131,5 +132,24 @@ describe('SongSheet', () => {
     expect(el.querySelector('.tab')).toBeNull();
     expect(el.textContent).toContain('QUANDO GUARDO LA');
     expect(el.querySelector('.chorus .tag')?.textContent).toBe('Ritornello');
+  });
+
+  it('draws a long solo as one piece per row, the title on the first', () => {
+    const fixture = TestBed.createComponent(SongSheet);
+    const sheet = parseChordPro('[A]UNA RIGA');
+    const line = sheet.sections.flatMap((s) => s.lines).find((l) => l.kind === 'lyrics')!;
+    const tab = {
+      id: 't', songId: 's', type: 'tab', title: 'Assolo', text: 'e|-5-|\nB|-6-|\n\ne|-7-|\nB|-8-|',
+      anchor: anchorFor(sheet, line.index), createdAt: 0, updatedAt: 0,
+    } as Annotation;
+    fixture.componentRef.setInput('sheet', sheet);
+    fixture.componentRef.setInput('annotations', new Map([[line.index, [tab]]]));
+    fixture.detectChanges();
+    const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.tab .tab-row');
+    expect(rows.length).toBe(2);
+    expect(rows[0].querySelector('figcaption')?.textContent).toBe('Assolo');
+    expect(rows[1].querySelector('figcaption')).toBeNull();
+    expect(rows[1].querySelector('pre')?.textContent).toBe('e|-7-|\nB|-8-|');
+    expect(rows[1].getAttribute('data-continued')).toBe('Assolo · segue');
   });
 });

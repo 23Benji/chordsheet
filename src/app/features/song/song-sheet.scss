@@ -438,28 +438,76 @@
   color: var(--sky);
 }
 
+// A row with a Tab/Assolo under it: a plain block (not flex), so the browser
+// may break between the line and the solo, and between the solo's rows — a
+// flex row can't be split cleanly in Safari's columns. The line itself never splits.
+.row.with-tab {
+  display: block;
+  break-inside: auto;
+
+  > .content {
+    break-inside: avoid;
+  }
+}
+
+// Tab/Assolo: moves to the next column whole when it fits there; a solo longer
+// than a column breaks only between its rows of six strings (Benji's pick "A",
+// 2026-11-30). Each piece keeps the rounded box (box-decoration-break).
 .tab {
-  flex: 1 1 100%;
   margin: 0.3em 0 0.5em;
   padding: 0.5em 0.8em;
   border-radius: var(--radius-m);
   background: var(--surface);
+  break-inside: avoid;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 
-  figcaption {
+  figcaption,
+  .tab-row.continued::before {
+    display: block;
     margin-bottom: 0.2em;
     color: var(--text-muted);
+    font-family: var(--font-body);
     font-size: 0.6em;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
 
+  // Set by SongSheet when this row starts a new column.
+  .tab-row.continued::before {
+    content: attr(data-continued);
+  }
+
   pre {
     margin: 0;
-    overflow-x: auto;
     font-family: var(--font-mono);
     font-size: 0.62em;
     line-height: 1.35;
+
+    // Sideways scrolling for a tab wider than an iPhone held upright. Not in
+    // the wider (column) layouts: Safari leaves a scrolling box blank when
+    // it lands in the next column.
+    @media (max-width: 600px) {
+      overflow-x: auto;
+    }
+  }
+}
+
+.tab-row {
+  break-inside: avoid;
+
+  & + & {
+    margin-top: 0.35em;
+    padding-top: 0.35em;
+    border-top: 1px dashed var(--border);
+  }
+
+  // At the top of a new column it needs no divider: its caption says it.
+  &.continued {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 }
 

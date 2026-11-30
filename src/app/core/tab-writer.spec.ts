@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TabItem, addBar, addNote, addTechnique, sanitizeItems, setCell, tabRows, tabText } from './tab-writer';
+import { TabItem, addBar, addNote, addTechnique, sanitizeItems, setCell, fitTabRows, tabBlocks, tabRowLines, tabRows, tabText } from './tab-writer';
 
 /** Builds a solo from taps: [string, fret] pairs, 'h' / '|' marks. */
 function solo(...steps: (readonly [number, number] | 'h' | 'p' | '/' | 'b' | '|')[]): TabItem[] {
@@ -122,5 +122,71 @@ describe('sanitizeItems', () => {
     expect(sanitizeItems(JSON.parse(JSON.stringify(good)))).toEqual(good);
     expect(sanitizeItems('nope')).toEqual([]);
     expect(sanitizeItems([{ kind: 'note', frets: [1, 2] }, { kind: 'tech', mark: 'x', string: 1 }, null])).toEqual([]);
+  });
+});
+
+describe('tabBlocks', () => {
+  it('splits a solo into its rows at empty lines', () => {
+    expect(tabBlocks('e|-0-|\nB|-1-|\n\ne|-2-|\nB|-3-|')).toEqual(['e|-0-|\nB|-1-|', 'e|-2-|\nB|-3-|']);
+  });
+
+  it('keeps a row whole and its leading spaces (hand-written tabs line up with them)', () => {
+    expect(tabBlocks('  e|-0-|\n  B|-1-|')).toEqual(['  e|-0-|\n  B|-1-|']);
+  });
+
+  it('ignores extra empty lines, spaces on empty lines and Windows line ends', () => {
+    expect(tabBlocks('\n\na\r\nb\r\n \r\n\r\nc\n\n')).toEqual(['a\nb', 'c']);
+  });
+
+  it('nothing for an empty text', () => {
+    expect(tabBlocks('  \n ')).toEqual([]);
+  });
+
+  it('a solo from the writer comes back as its rows', () => {
+    const items = solo([5, 0], '|', [5, 1], '|', [5, 2], '|', [5, 3], '|', [5, 5], '|', [5, 7], '|', [5, 8], '|', [5, 10], '|', [5, 12], '|', [5, 10], '|', [5, 8]);
+    expect(tabRows(items).length).toBeGreaterThan(1);
+    expect(tabBlocks(tabText(items))).toEqual(tabRows(items).map((row) => tabRowLines(row).join('\n')));
+  });
+});
+
+describe('fitTabRows', () => {
+  const twoRows = ['e|-5-|-7-|', 'B|---|---|', '', 'e|-8-|-5-|', 'B|---|-6-|'].join('\n');
+
+  it('joins rows when the column is wide', () => {
+    expect(fitTabRows(twoRows, 40)).toEqual(['e|-5-|-7-|-8-|-5-|\nB|---|---|---|-6-|']);
+  });
+
+  it('breaks between bars when the column is narrow, never inside one', () => {
+    const solo = ['e|-5-7-|-8-|-10-|', 'B|-----|---|----|'].join('\n');
+    expect(fitTabRows(solo, 16)).toEqual(['e|-5-7-|-8-|\nB|-----|---|', 'e|-10-|\nB|----|']);
+  });
+
+  it('a bar wider than the column gets a row of its own', () => {
+    const wide = ['e|-5-7-8-10-12-10-8-7-|-5-|', `B|${'-'.repeat(20)}|---|`].join('\n');
+    expect(fitTabRows(wide, 16)).toEqual([`e|-5-7-8-10-12-10-8-7-|\nB|${'-'.repeat(20)}|`, 'e|-5-|\nB|---|']);
+  });
+
+  it('keeps a solo from the writer the same, just in rows of another width', () => {
+    const items = solo([5, 0], '|', [5, 1], '|', [5, 2], '|', [5, 3], '|', [5, 5], '|', [5, 7], '|', [5, 8], '|', [5, 10], '|', [5, 12], '|', [5, 10], '|', [5, 8]);
+    const strip = (rows: string[]) => {
+      const lines = rows.map((r) => r.split('\n'));
+      return lines[0].map((_, s) => lines.map((l) => l[s].slice(2)).join(''));
+    };
+    for (const width of [24, 40, 60, 200]) {
+      const rows = fitTabRows(tabText(items), width);
+      expect(strip(rows)).toEqual(strip(tabBlocks(tabText(items))));
+      for (const row of rows) for (const line of row.split('\n')) expect(line.length).toBeLessThanOrEqual(width);
+    }
+    expect(fitTabRows(tabText(items), 200)).toHaveLength(1);
+  });
+
+  it('leaves hand-written tabs and text as they are', () => {
+    const odd = 'e|--0--1\nB|--1--|';
+    expect(fitTabRows(odd, 10)).toEqual([odd]);
+    expect(fitTabRows('Arpeggio lento\n\nG D Em C', 10)).toEqual(['Arpeggio lento', 'G D Em C']);
+  });
+
+  it('without a width (not measured yet) the rows stay as written', () => {
+    expect(fitTabRows(twoRows, null)).toEqual(tabBlocks(twoRows));
   });
 });

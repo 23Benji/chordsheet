@@ -55,6 +55,7 @@
         [class]="highlightClass(notes)"
         [class.intro-line]="intro"
         [class.intro-end]="intro && !introAt(section.lines, $index + 1)"
+        [class.with-tab]="hasTab(notes)"
         [class.rep-line]="times > 0"
         [class.rep-start]="times > 0 && !sameGroup(section.lines, $index - 1, $index)"
         [class.selectable]="selectable()"
@@ -117,11 +118,17 @@
         }
         @for (tab of notes; track tab.id) {
           @if (tab.type === 'tab' && !lyricsOnly()) {
+            <!-- One piece per row of six strings: a column or page never cuts one.
+                 The title sits inside the first row so it never stays behind alone. -->
             <figure class="tab">
-              @if (tab.title) {
-                <figcaption>{{ tab.title }}</figcaption>
+              @for (block of tabRowsOf(tab); track $index) {
+                <div class="tab-row" [attr.data-continued]="t.tabContinued(tab.title ?? '')">
+                  @if ($first && tab.title) {
+                    <figcaption>{{ tab.title }}</figcaption>
+                  }
+                  <pre>{{ block }}</pre>
+                </div>
               }
-              <pre>{{ tab.text }}</pre>
             </figure>
           }
         }
